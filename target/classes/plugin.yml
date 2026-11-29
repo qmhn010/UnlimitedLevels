@@ -1,0 +1,25 @@
+name: UnlimitedLevels
+version: 1.0.0
+main: com.unlimitedlevels.UnlimitedLevelsPlugin
+author: UnlimitedLevels
+description: 突破原版等级上限的自定义等级/经验系统，屏蔽原版经验条 (1.8.8 - 1.12.2)
+# 声明 jar 内文本资源为 UTF-8，避免系统默认编码为 GBK 时中文配置被误读
+awareness:
+  - !@UTF8
+# 装载顺序：先 PlaceholderAPI，再本插件，这样本插件才能在 onEnable 里注册占位符扩展
+softdepend: [PlaceholderAPI]
+commands:
+  unlimitedlevels:
+    description: UnlimitedLevels 主命令
+    usage: /ul help
+    aliases: [ul, ulevel, ulevels]
+permissions:
+  unlimitedlevels.admin:
+    description: 允许使用全部管理命令（set/add/take/reset/reload 等）
+    default: op
+  unlimitedlevels.use:
+    description: 允许查看自己的等级信息
+    default: true
+  unlimitedlevels.bypass:
+    description: 绕过原版经验拦截（仍可使用 /xp 命令，原版经验条不会被清零）
+    default: op

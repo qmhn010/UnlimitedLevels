@@ -1,0 +1,132 @@
+# ============================================================
+#  UnlimitedLevels  —  突破原版等级上限 / 屏蔽原版经验条
+#  兼容: Spigot / Paper 1.8.8 ~ 1.12.2
+#  提示: 修改后执行 /ul reload 即可热重载本文件
+# ============================================================
+
+leveling:
+  # ---------- 升级曲线 ----------
+  # 公式: (base-exp + exp-increment × 当前等级) × exp-multiplier ^ 当前等级
+  #
+  # 从 0 级升到 1 级所需的经验
+  base-exp: 100
+  # 每升一级，所需经验额外增加的固定值（线性增长）
+  #   例: base-exp: 100 + exp-increment: 10 + exp-multiplier: 1.0
+  #       0→1 需 100，1→2 需 110，2→3 需 120，3→4 需 130 …… 每级 +10
+  #   例: exp-increment: 0 + exp-multiplier: 1.0  → 每级都是 100（固定值）
+  exp-increment: 0
+  # 每级所需经验的乘法倍率（指数增长）
+  #   1.0  = 不额外乘，只按上面的线性规则增长
+  #   1.08 = 指数曲线，等级越高越难升（1.08 时 1 亿经验约到 146 级）
+  exp-multiplier: 1.08
+  # 等级上限，-1 表示无上限（真正的“突破原版等级上限”）
+  # 等级用 int 存储，理论上限 2147483647；写成 9990000（999 万）完全没问题
+  # 写死一个上限可以防止公式在极端等级下溢出到奇怪的地方
+  max-level: -1
+  # 单级所需经验的上限，0 表示不限制
+  max-exp-per-level: 0
+  # 捡起原版经验球时，转换为自定义经验的倍率
+  xp-gain-multiplier: 1.0
+  # 升级时是否播放原版升级音效
+  level-up-sound: true
+  # 升级时是否在聊天栏发 "等级提升!" 提示（关掉后玩家升级不会有任何聊天提示）
+  level-up-message: true
+
+vanilla:
+  # 是否由本插件接管该玩家的经验条（默认全部接管；单个玩家可用 /ul bar <玩家> off 关掉）
+  manage-exp-bar: true
+  # 兼容旧配置项，二者等价
+  hide-vanilla-bar: true
+
+  # ---------- 原版经验条怎么用（核心开关） ----------
+  # HIDDEN = 把原版等级/经验强制压成 0，经验条只剩一条空槽，等级改用 ActionBar / 侧边栏显示
+  # MIRROR = 把自定义等级与经验进度直接写进原版等级与经验条本身，玩家看到的就是原版经验条
+  #          等级可以远超原版（1.8~1.12 的协议用 VarInt，100000 级也能正常显示）
+  bar-mode: HIDDEN
+
+  # 只在 bar-mode: MIRROR 下生效。
+  # false = 客户端看到的就是真实等级（原版经验条显示 X 级）
+  # true  = 服务端保留真实等级（Player#getLevel() 正常，AttributePointPlugin 之类的
+  #         "升级给点数" 插件能收到事件），但发给客户端的分组永远是 0 级 0 经验
+  #         → 玩家看不到等级数字，也看不到绿色进度条
+  hide-vanilla-display: false
+
+  # ---------- 原版经验收益怎么处理 ----------
+  # INTERCEPT    = 读走经验数值后把 amount 清零，原版不涨经验
+  # PASSTHROUGH  = 不修改 amount，让原版经验先生效，再在 MONITOR 优先级读取最终数值并同步回来
+  #                ★ 想让 AttributePlus / ItemLoreStats 等插件的「经验加成」生效，必须用 PASSTHROUGH
+  #                （插件在 MONITOR 读取，无论那些加成是在哪个优先级改写的 amount 都会被算进去）
+  xp-flow: INTERCEPT
+
+  # MIRROR + PASSTHROUGH 时原版会按「等级 × 7」掉落经验球，高等级死亡会瞬间刷出上百个球
+  # 这里把死亡掉落清掉（自定义经验存在插件里，不受影响）
+  zero-death-drop: true
+
+  # MIRROR 模式下原版附魔台扣的等级会被同步回来（等于免费附魔）；
+  # 打开此项后改为扣除自定义等级，让附魔仍有代价
+  enchant-cost: false
+
+  # 每多少 tick 强制校正一次原版等级/经验（防止其它插件或原版机制把它改回去）
+  enforce-interval-ticks: 20
+  # 是否拦截原版 /xp、/experience 命令（有 unlimitedlevels.bypass 权限的玩家不受影响）
+  block-vanilla-xp-command: true
+  # 进服时下发的资源包地址（可留空）。留空时原版经验条会显示为一条空槽
+  # 若想彻底隐藏空槽，可自行做一个把 gui/icons.png 中经验条区域涂透明的资源包填在这里
+  resource-pack: ""
+
+display:
+  # 显示方式: ACTIONBAR(物品栏上方) / SCOREBOARD(右侧计分板) / BOTH(两者) / NONE(不显示)
+  # 用 bar-mode: MIRROR 时通常填 NONE，让原版经验条自己显示等级
+  mode: ACTIONBAR
+  # 刷新间隔（tick），10 = 0.5 秒
+  interval-ticks: 10
+  # 大数字是否加千位分隔符，例如 1,234,567
+  group-digits: true
+  action-bar:
+    - "&e等级 &6%level% &8| &a%exp%&7/&a%required% &8(&b%percent%%&8)"
+    - "&a%bar%"
+  scoreboard:
+    title: "&6&l等级信息"
+    # 注意: 1.8 ~ 1.12 的计分板每行最多显示 16 + 16 个字符，超长会被截断
+    lines:
+      - "&e等级: &f%level%"
+      - "&a经验: &f%exp%&7/&a%required%"
+      - "&b进度: &f%percent%%"
+      - "&f%bar%"
+  bar:
+    length: 20
+    symbol: "|"
+    filled-color: "&a"
+    empty-color: "&7"
+
+storage:
+  # 自动保存间隔（分钟），0 = 关闭（仅退出/关服时保存）
+  autosave-minutes: 5
+
+messages:
+  prefix: "&8[&6UL&8] &r"
+  no-permission: "&c你没有权限执行该命令。"
+  player-not-found: "&c找不到玩家 &f%player% &c（离线玩家需先在本插件中存有数据）。"
+  invalid-number: "&c数字格式错误: &f%input%"
+  usage: "&c用法: &f/ul <help|info|set|add|take|setexp|addexp|reset|bar|save|reload>"
+  reloaded: "&a配置已重新加载。"
+  saved: "&a玩家数据已保存。"
+  level-set: "&a已将 &f%player% &a的等级设置为 &f%level%&a。"
+  level-added: "&a已为 &f%player% &a增加 &f%amount% &a级，当前 &f%level% &a级。"
+  level-taken: "&a已为 &f%player% &a扣除 &f%amount% &a级，当前 &f%level% &a级。"
+  level-reset: "&a已重置 &f%player% &a的等级与经验。"
+  exp-set: "&a已将 &f%player% &a的经验设置为 &f%exp%&a。"
+  exp-added: "&a已为 &f%player% &a增加 &f%amount% &a经验，当前 &f%exp%&a/&f%required%&a。"
+  bar-on: "&a本插件已接管 &f%player% &a的经验条。"
+  bar-off: "&e已让 &f%player% &e的经验条恢复原版行为（该玩家的原版经验将正常增长）。"
+  bar-not-managed: "&e提示: 该玩家的经验条未被本插件接管（可用 &f/ul bar %player% on &e恢复），所以原版经验条不会显示真实等级。"
+  bar-not-synced: "&e提示: 存储等级为 &f%level% &e，但原版经验条显示 &f%bar% &e（可能被其它插件改写）。"
+  xp-command-blocked: "&c原版经验已被本插件接管，请使用 &f/ul info &c查看等级。"
+  level-up: "&6&l等级提升! &e你现在是 &6%level% &e级"
+  info-lines:
+    - "&8&m--------&r &6%player% &8&m--------"
+    - "&e等级: &f%level% &8(&7上限: %max-level%&8)"
+    - "&a经验: &f%exp% &8/ &a%required%"
+    - "&b进度: &f%percent%% &8%bar%"
+    # %bar-level% 是「原版经验条当前显示的值」，和上面的等级不一致说明有别的插件在改等级
+    - "&7原版经验条: &f%bar-level%"
